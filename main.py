@@ -15,6 +15,7 @@ from orders import (
     display_order_report,
     find_order_by_id,
     load_orders,
+    requires_manual_refund,
     save_orders,
     validate_cancellation,
 )
@@ -254,6 +255,9 @@ def handle_order_cancellation():
         print("Przerwano. Zamówienie pozostaje bez zmian.\n")
         return
 
+    # Po zmianie statusu nie widać już, czy zamówienie było opłacone.
+    refund_required = requires_manual_refund(order)
+
     # Limit mógł minąć, zanim pracownik potwierdził, więc cancel_order sprawdza go ponownie.
     try:
         cancel_order(order)
@@ -262,7 +266,13 @@ def handle_order_cancellation():
         return
 
     save_orders(orders)
-    print(f'Zamówienie {order["id"]} zostało anulowane.\n')
+    print(f'Zamówienie {order["id"]} zostało anulowane.')
+    if refund_required:
+        print(
+            f'Zamówienie było opłacone ({order["payment_method"]}). Wymagany jest ręczny '
+            "zwrot środków, OrderFlow nie wykonuje go automatycznie."
+        )
+    print()
 
 
 def handle_order_report():

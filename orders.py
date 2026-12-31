@@ -20,6 +20,7 @@ KNOWN_ORDER_STATUSES = [
 ]
 MANAGEABLE_ORDER_STATUSES = ["NEW", "PAID", "PROCESSING", "SHIPPED", "DELIVERED"]
 PAYMENT_METHODS = ["CARD", "TRANSFER", "CASH_ON_DELIVERY"]
+PREPAID_METHODS = ["CARD", "TRANSFER"]
 DELIVERY_METHODS = ["COURIER", "PARCEL_LOCKER", "PICKUP_POINT", "STORE_PICKUP"]
 
 # Ile minut od utworzenia zamówienia można je jeszcze anulować.
@@ -165,6 +166,15 @@ def validate_cancellation(order):
             f"minęło więcej niż {limit} minut. Realizacja trwa dalej, a po "
             "dostarczeniu stosuje się proces zwrotu."
         )
+
+
+def requires_manual_refund(order):
+    """Sprawdza, czy zamówienie jest już opłacone i po anulowaniu trzeba zwrócić pieniądze.
+
+    Status NEW oznacza, że płatność nie została jeszcze zarejestrowana.
+    """
+    is_paid = order["status"] in ("PAID", "PROCESSING")
+    return is_paid and order["payment_method"] in PREPAID_METHODS
 
 
 def cancel_order(order):

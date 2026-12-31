@@ -1,5 +1,7 @@
 """Podstawowe operacje na zamówieniach."""
 
+from datetime import datetime, timedelta
+
 from customers import get_customer_name
 from products import format_price
 from storage import load_json, save_json
@@ -19,6 +21,24 @@ KNOWN_ORDER_STATUSES = [
 MANAGEABLE_ORDER_STATUSES = ["NEW", "PAID", "PROCESSING", "SHIPPED", "DELIVERED"]
 PAYMENT_METHODS = ["CARD", "TRANSFER", "CASH_ON_DELIVERY"]
 DELIVERY_METHODS = ["COURIER", "PARCEL_LOCKER", "PICKUP_POINT", "STORE_PICKUP"]
+
+# Ile minut od utworzenia zamówienia można je jeszcze anulować.
+# NEW nie ma limitu, pozostałych statusów nie można anulować wcale.
+CANCELLATION_LIMITS = {"PAID": 30, "PROCESSING": 15}
+CANCELLATION_REFUSALS = {
+    "SHIPPED": (
+        "Zamówienia SHIPPED nie można anulować, ponieważ zostało już przekazane "
+        "do procesu dostawy. Po dostarczeniu stosuje się proces zwrotu."
+    ),
+    "DELIVERED": (
+        "Zamówienia DELIVERED nie można anulować, ponieważ zostało już dostarczone. "
+        "Prośbę klienta należy obsłużyć w procesie zwrotu."
+    ),
+    "CANCELLED": (
+        "Zamówienie zostało już wcześniej anulowane. "
+        "Jego szczegóły można sprawdzić w wyszukiwaniu zamówienia."
+    ),
+}
 
 
 def load_orders():
@@ -102,6 +122,55 @@ def change_order_status(order, new_status):
         raise ValueError("Statusu zamówienia anulowanego nie można zmienić.")
 
     order["status"] = normalized_status
+
+
+def get_order_age(order):
+    """Zwraca czas od utworzenia zamówienia albo None, gdy data jest błędna."""
+    try:
+        created_at = datetime.fromisoformat(order["created_at"])
+        # created_at nie ma ułamków sekund, więc bieżący czas też je pomija
+        age = get_current_datetime().replace(microsecond=0) - created_at
+    except (KeyError, TypeError, ValueError):
+        return None
+    return age if age >= timedelta(0) else None
+
+
+def validate_cancellation(order):
+    """Sprawdza, czy zamówienie można teraz anulować.
+
+    Zgłasza ValueError z powodem odmowy i wskazówką dla pracownika.
+    """
+    status = order["status"]
+    if status == "NEW":
+        return
+    if status in CANCELLATION_REFUSALS:
+        raise ValueError(CANCELLATION_REFUSALS[status])
+    if status not in CANCELLATION_LIMITS:
+        raise ValueError(
+            f"Zamówienia o statusie {status} nie można anulować. "
+            "Trzeba najpierw wyjaśnić, na jakim etapie jest realizacja."
+        )
+
+    age = get_order_age(order)
+    if age is None:
+        raise ValueError(
+            "Nie można sprawdzić limitu czasu, ponieważ data utworzenia zamówienia "
+            "jest niepoprawna. Trzeba najpierw wyjaśnić błąd w danych."
+        )
+
+    limit = CANCELLATION_LIMITS[status]
+    if age > timedelta(minutes=limit):
+        raise ValueError(
+            f"Zamówienia {status} nie można anulować, ponieważ od jego utworzenia "
+            f"minęło więcej niż {limit} minut. Realizacja trwa dalej, a po "
+            "dostarczeniu stosuje się proces zwrotu."
+        )
+
+
+def cancel_order(order):
+    """Anuluje zamówienie, jeżeli pozwalają na to jego status i czas."""
+    validate_cancellation(order)
+    order["status"] = "CANCELLED"
 
 
 def sort_orders_by_date(orders, descending=True):

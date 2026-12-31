@@ -2,9 +2,9 @@
 
 OrderFlow to konsolowy system obsługi zamówień sklepu internetowego. Aplikacja
 pozwala pracownikowi przeglądać zamówienia i ich szczegóły, wyszukiwać rekordy,
-tworzyć zamówienia, aktualizować ich bieżący status oraz wyświetlać podstawowy
-raport operacyjny. Dane klientów, produktów i zamówień są przechowywane w
-lokalnych plikach JSON.
+tworzyć zamówienia, aktualizować ich bieżący status, anulować zamówienia oraz
+wyświetlać podstawowy raport operacyjny. Dane klientów, produktów i zamówień są
+przechowywane w lokalnych plikach JSON.
 
 ## Wymagania
 
@@ -48,6 +48,22 @@ Menu prowadzi przez dostępne operacje. Identyfikatory mają format `ORD-0001`,
 `CUS-001` oraz `PRD-001`. Nowe zamówienie otrzymuje status `NEW`, a jego ceny
 jednostkowe są kopiowane z bieżącego katalogu produktów.
 
+## Anulowanie zamówienia
+
+Opcja 6 w menu pokazuje szczegóły zamówienia, prosi o potwierdzenie i zmienia
+status na `CANCELLED`. O tym, czy zamówienie można anulować, decyduje jego status
+i czas od utworzenia:
+
+| Status | Kiedy można anulować |
+| --- | --- |
+| `NEW` | zawsze |
+| `PAID` | do 30 minut od utworzenia, włącznie |
+| `PROCESSING` | do 15 minut od utworzenia, włącznie |
+| `SHIPPED`, `DELIVERED`, `CANCELLED` | nigdy |
+
+Jeżeli zamówienie było opłacone kartą lub przelewem, aplikacja przypomina o
+ręcznym zwrocie środków. Anulowane zamówienie zostaje w danych i w raporcie.
+
 ## Uruchamianie testów
 
 Pełny zestaw testów uruchom poleceniem:
@@ -74,6 +90,8 @@ OrderFlow/
 │   ├── customers.json
 │   └── products.json
 ├── tests/
+│   ├── test_cancellation.py
+│   ├── test_cancellation_flow.py
 │   ├── test_orders.py
 │   └── test_validation.py
 ├── pytest.ini
